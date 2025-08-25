@@ -1,7 +1,6 @@
 
 'use client';
 
-import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
@@ -25,8 +24,7 @@ const loginSchema = z.object({
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const [isLoading, setIsLoading] = useState(false);
-
+  
   const form = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -36,7 +34,6 @@ export default function LoginPage() {
   });
 
   const handleLogin = async (values: z.infer<typeof loginSchema>) => {
-    setIsLoading(true);
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
       toast({
@@ -55,8 +52,6 @@ export default function LoginPage() {
         title: 'Login Failed',
         description: errorMessage,
       });
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -102,8 +97,8 @@ export default function LoginPage() {
                        </Form>
                     </CardContent>
                     <CardFooter className="flex flex-col gap-4">
-                        <Button type="submit" className="w-full" disabled={isLoading}>
-                            {isLoading ? 'Logging in...' : 'Login'}
+                        <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+                            {form.formState.isSubmitting ? 'Logging in...' : 'Login'}
                         </Button>
                          <p className="text-sm text-muted-foreground">
                             Don't have an account?{' '}

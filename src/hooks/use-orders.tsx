@@ -7,6 +7,7 @@ import { db, auth } from '@/lib/firebase';
 import type { Order, OrderStatus, OrderItem } from '@/lib/types';
 import { useToast } from './use-toast';
 import { useAuth } from './use-auth';
+import { usePathname } from 'next/navigation';
 
 interface NewOrderData {
     customerName: string;
@@ -33,6 +34,7 @@ const OrderContext = createContext<OrderContextType | undefined>(undefined);
 export const OrderProvider = ({ children }: { children: ReactNode }) => {
   const { toast } = useToast();
   const { user } = useAuth();
+  const pathname = usePathname();
   const [orders, setOrders] = useState<Order[]>([]);
   const [userOrderIds, setUserOrderIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -45,11 +47,9 @@ export const OrderProvider = ({ children }: { children: ReactNode }) => {
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
         const allOrdersData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
         
-        const path = window.location.pathname;
-
-        if (path.startsWith('/admin')) {
+        if (pathname.startsWith('/admin')) {
              setOrders(allOrdersData);
-        } else if (path.startsWith('/rider')) {
+        } else if (pathname.startsWith('/rider')) {
             try {
                 const authData = sessionStorage.getItem('quickbite_rider_auth');
                 if (authData) {
@@ -92,7 +92,7 @@ export const OrderProvider = ({ children }: { children: ReactNode }) => {
     });
 
     return () => unsubscribe();
-  }, [user, toast]);
+  }, [user, toast, pathname]);
 
 
   const addOrder = async (orderData: NewOrderData) => {
