@@ -4,18 +4,26 @@
 import { useOrders } from '@/hooks/use-orders';
 import { OrderDataTable } from '@/components/admin/OrderDataTable';
 import { useEffect, useState } from 'react';
-import { collection, onSnapshot, query } from 'firebase/firestore';
+import { collection, onSnapshot, query, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Order } from '@/lib/types';
 
 export default function AdminOrdersPage() {
     const [allOrders, setAllOrders] = useState<Order[]>([]);
     
+    const getDate = (date: Timestamp | string): Date => {
+        if (typeof date === 'string') {
+            return new Date(date);
+        }
+        // It's a Firestore Timestamp, convert it
+        return date.toDate();
+    };
+    
     useEffect(() => {
         const q = query(collection(db, "orders"));
         const unsubscribe = onSnapshot(q, (querySnapshot) => {
             const ordersData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
-            ordersData.sort((a,b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+            ordersData.sort((a,b) => getDate(b.orderDate).getTime() - getDate(a.orderDate).getTime());
             setAllOrders(ordersData);
         });
 
