@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSiteSettings } from '@/hooks/use-site-settings';
 import { PlusCircle, Trash2, Wallet, Edit } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PaymentMethod } from '@/lib/types';
 import {
   Dialog,
@@ -93,6 +93,7 @@ export default function AdminFinancePage() {
             isOpen={isFormOpen}
             setIsOpen={setIsFormOpen}
             methodToEdit={methodToEdit}
+            setMethodToEdit={setMethodToEdit}
             addPaymentMethod={addPaymentMethod}
             updatePaymentMethod={updatePaymentMethod}
         />
@@ -121,11 +122,12 @@ interface PaymentMethodDialogProps {
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
   methodToEdit: PaymentMethod | null;
+  setMethodToEdit: (method: PaymentMethod | null) => void;
   addPaymentMethod: (method: Omit<PaymentMethod, 'id'>) => void;
   updatePaymentMethod: (method: PaymentMethod) => void;
 }
 
-function PaymentMethodDialog({ isOpen, setIsOpen, methodToEdit, addPaymentMethod, updatePaymentMethod }: PaymentMethodDialogProps) {
+function PaymentMethodDialog({ isOpen, setIsOpen, methodToEdit, setMethodToEdit, addPaymentMethod, updatePaymentMethod }: PaymentMethodDialogProps) {
     
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
@@ -135,19 +137,19 @@ function PaymentMethodDialog({ isOpen, setIsOpen, methodToEdit, addPaymentMethod
         },
     });
 
-    useState(() => {
-        if(methodToEdit) {
+    useEffect(() => {
+        if (isOpen && methodToEdit) {
             form.reset({
                 label: methodToEdit.label,
                 details: methodToEdit.details,
             });
-        } else {
+        } else if (isOpen && !methodToEdit) {
             form.reset({
                 label: '',
                 details: '',
             });
         }
-    }, [methodToEdit, form]);
+    }, [isOpen, methodToEdit, form]);
 
     const onSubmit = (values: z.infer<typeof formSchema>) => {
         if (methodToEdit) {
@@ -156,10 +158,19 @@ function PaymentMethodDialog({ isOpen, setIsOpen, methodToEdit, addPaymentMethod
             addPaymentMethod(values);
         }
         setIsOpen(false);
+        setMethodToEdit(null);
     };
 
+    const handleOpenChange = (open: boolean) => {
+        setIsOpen(open);
+        if (!open) {
+            setMethodToEdit(null);
+            form.reset();
+        }
+    }
+
     return (
-         <Dialog open={isOpen} onOpenChange={setIsOpen}>
+         <Dialog open={isOpen} onOpenChange={handleOpenChange}>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>{methodToEdit ? 'Edit Payment Method' : 'Add New Payment Method'}</DialogTitle>
@@ -193,7 +204,7 @@ function PaymentMethodDialog({ isOpen, setIsOpen, methodToEdit, addPaymentMethod
                         )}
                         />
                         <div className="flex justify-end gap-2 pt-4">
-                            <Button type="button" variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
+                            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>Cancel</Button>
                             <Button type="submit">{methodToEdit ? 'Save Changes' : 'Add Method'}</Button>
                         </div>
                     </form>
