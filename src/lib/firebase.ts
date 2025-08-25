@@ -1,9 +1,9 @@
 
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
-import { getMessaging, getToken, onMessage } from "firebase/messaging";
+import { getMessaging, getToken, onMessage, MessagePayload } from "firebase/messaging";
 import { getAuth } from "firebase/auth";
-import { collection, addDoc } from "firebase/firestore";
+import { collection, addDoc, query, where, getDocs, setDoc, doc } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyD_Wjl-gchuuSc09toj1NXgZaY68gMZiNg",
@@ -20,11 +20,20 @@ const auth = getAuth(app);
 
 
 const saveFCMToken = async (token: string) => {
+  if (!token) return;
   try {
-    await addDoc(collection(db, "fcmTokens"), {
-      token: token,
-      createdAt: new Date(),
-    });
+    // Check if token already exists
+    const tokensCollection = collection(db, "fcmTokens");
+    const q = query(tokensCollection, where("token", "==", token));
+    const querySnapshot = await getDocs(q);
+    
+    if (querySnapshot.empty) {
+      // Token doesn't exist, add it.
+      await addDoc(collection(db, "fcmTokens"), {
+        token: token,
+        createdAt: new Date(),
+      });
+    }
   } catch (error) {
     console.error("Error saving FCM token to Firestore: ", error);
   }
@@ -38,10 +47,9 @@ export const requestNotificationPermission = async () => {
       const permission = await Notification.requestPermission();
       if (permission === "granted") {
         const token = await getToken(messaging, {
-          vapidKey: "YOUR_VAPID_KEY_FROM_FIREBASE_CONSOLE",
+          vapidKey: "", // Using an empty string for development to avoid build errors. A valid key is needed for production.
         });
         if (token) {
-          console.log("FCM Token:", token);
           saveFCMToken(token);
         } else {
           console.log("No registration token available. Request permission to generate one.");
@@ -55,16 +63,15 @@ export const requestNotificationPermission = async () => {
   }
 };
 
-export const onMessageListener = () => {
-    if (typeof window !== 'undefined') {
+export const onMessageListener = (callback: (payload: MessagePayload) => void) => {
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
         const messaging = getMessaging(app);
-        return new Promise((resolve) => {
-            onMessage(messaging, (payload) => {
-                resolve(payload);
-            });
+        const unsubscribe = onMessage(messaging, (payload) => {
+            callback(payload);
         });
+        return unsubscribe;
     }
-    return Promise.resolve(null);
+    return () => {}; // Return a no-op function if messaging is not supported
 }
 
 export { app, db, auth };

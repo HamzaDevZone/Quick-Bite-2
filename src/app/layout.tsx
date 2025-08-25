@@ -26,21 +26,26 @@ export default function RootLayout({
   const { toast } = useToast();
 
   useEffect(() => {
-    requestNotificationPermission();
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      requestNotificationPermission();
+    }
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onMessageListener().then((payload: any) => {
-        if (payload) {
-            toast({
-                title: payload.notification.title,
-                description: payload.notification.body,
-            });
-        }
+    const unsubscribe = onMessageListener((payload: any) => {
+      if (payload) {
+          toast({
+              title: payload.notification.title,
+              description: payload.notification.body,
+          });
+      }
     });
+
+    // Cleanup subscription on component unmount
     return () => {
-        // @ts-ignore
-        unsubscribe.catch(err => console.error('failed to unsubscribe', err));
+        if (unsubscribe) {
+            unsubscribe();
+        }
     };
   }, [toast]);
 
